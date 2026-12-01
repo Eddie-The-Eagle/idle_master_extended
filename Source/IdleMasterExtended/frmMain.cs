@@ -306,7 +306,7 @@ namespace IdleMasterExtended
                             if (multi.Count() >= 2)
                             {
                                 if (Settings.Default.fastMode)
-                                    _ = StartSoloIdleFastMode();
+                                    StartMultipleIdleFastMode();
                                 else
                                     StartMultipleIdle();
                             }
@@ -489,56 +489,74 @@ namespace IdleMasterExtended
             Height = Convert.ToInt32(scale);
         }
 
-        // Identifies the currently active fast mode loop; a newer loop (skip/resume) invalidates older ones
-        private int fastModeLoopId = 0;
-        private const int FastModeSecondsPerGame = 10;
+        /// <summary>
+        /// FAST MODE: Idle simultaneous for a short period
+        /// </summary>
+        private void StartMultipleIdleFastMode()
+        {
+            CurrentBadge = null;
+            StartMultipleIdle();
+            TimeLeft = 5 * 60;
+        }
 
         /// <summary>
-        /// FAST MODE: Continuously loop through ALL games with remaining cards, idling each one
-        /// individually for a few seconds. Badges are reloaded after every full pass.
+        /// FAST MODE: Stop (simultaneous idling), wait, idle games individually, change back to simultaneous idling
         /// </summary>
         private async Task StartSoloIdleFastMode()
         {
-            int loopId = ++fastModeLoopId;
+            bool paused = false;
+            
+            StopIdle();
 
-            while (loopId == fastModeLoopId && Settings.Default.fastMode && CanIdleBadges.Any())
+            lblDrops.Text = localization.strings.loading_next;
+            lblDrops.Visible = picReadingPage.Visible = true;
+            lblIdle.Visible = false;
+
+            await Task.Delay(5 * 1000);
+            picReadingPage.Visible = false;
+            lblIdle.Visible = lblDrops.Visible = true;
+
+
+            foreach (var badge in GetFastModeBatch().Where(b => !Equals(b, CurrentBadge)).ToList())
             {
-                foreach (var badge in CanIdleBadges.ToList())
+                StartSoloIdle(badge);               // Idle current game
+                TimeLeft = 5;                       // Set the timer to 5 sec
+                UpdateStateInfo();                  // Update information labels
+                await Task.Delay(TimeLeft * 1000);  // Wait 5 sec
+
+                if (!tmrCardDropCheck.Enabled)
                 {
-                    if (loopId != fastModeLoopId)
-                        return;
-
-                    StartSoloIdle(badge);               // Idle current game
-                    tmrCardDropCheck.Stop();            // The loop drives timing itself; keep the drop-check timer from interfering
-                    toolStripStatusLabel1.Visible = lblTimer.Visible = true;
-                    UpdateStateInfo();                  // Update information labels
-
-                    // Per-game countdown
-                    for (int left = FastModeSecondsPerGame; left > 0; left--)
-                    {
-                        lblTimer.Text = TimeSpan.FromSeconds(left).ToString(@"mm\:ss");
-                        await Task.Delay(1000);
-
-                        // Skipped/resumed (newer loop) or paused (pause bumps the loop id): end this loop
-                        if (loopId != fastModeLoopId)
-                            return;
-                    }
-
-                    StopIdle();                         // Stop idling before moving on to the next game
+                    paused = true;                  // The pause button has been triggered
+                    break;                          // Breaks the loop to "pause" (cancel) idling
                 }
 
-                // Full pass done: reload badges so finished games drop out of the list
-                lblDrops.Visible = true;
-                lblDrops.Text = localization.strings.reading_badge_page + ", " + localization.strings.please_wait;
-                lblIdle.Visible = false;
-                picReadingPage.Visible = true;
-                await LoadBadgesAsync();
-                picReadingPage.Visible = false;
-                lblIdle.Visible = lblDrops.Visible = true;
+                StopIdle();                         // Stop idling before moving on to the next game
             }
+            
+            if (!paused)
+            {
+                batchStart += MaxSimultanousCards;  // Rotate to the next batch of games
+                StartMultipleIdleFastMode();        // Start the simultaneous idling
+            }
+        }
 
-            if (loopId == fastModeLoopId && !CanIdleBadges.Any())
-                IdleComplete();
+        // Index (into CanIdleBadges) where the current fast mode batch starts
+        private int batchStart = 0;
+
+        /// <summary>
+        /// FAST MODE: The current batch of up to MaxSimultanousCards games. The batch window rotates
+        /// through all games with remaining cards, wrapping around at the end of the list.
+        /// </summary>
+        private List<Badge> GetFastModeBatch()
+        {
+            var all = CanIdleBadges.ToList();
+            if (all.Count <= MaxSimultanousCards)
+                return all;
+
+            if (batchStart >= all.Count)
+                batchStart = 0;
+
+            return all.Skip(batchStart).Concat(all.Take(batchStart)).Take(MaxSimultanousCards).ToList();
         }
 
         public void IdleComplete()
@@ -594,13 +612,16 @@ namespace IdleMasterExtended
 
         public void UpdateIdleProcesses()
         {
+            // Fast mode: idle only the current batch of games
+            if (Settings.Default.fastMode)
+            {
+                foreach (var badge in GetFastModeBatch())
+                    badge.Idle();
+            }
+
             foreach (var badge in CanIdleBadges)
             {
-                if (Settings.Default.fastMode)
-                {
-                    badge.Idle();   // Fast mode: no cap on the number of games
-                }
-                else
+                if (!Settings.Default.fastMode)
                 {
                     if (badge.HoursPlayed >= 2 && badge.InIdle)
                         badge.StopIdle();
@@ -984,7 +1005,7 @@ namespace IdleMasterExtended
             btnPause.Visible = true;
             pauseIdlingToolStripMenuItem.Enabled = true;
 
-            if (Settings.Default.IdlingModeWhitelist)
+            if (Settings.Default.fastMode || Settings.Default.IdlingModeWhitelist)
             {
                 btnSkip.Visible = false;
                 skipGameToolStripMenuItem.Enabled = false;
@@ -1021,9 +1042,6 @@ namespace IdleMasterExtended
         {
             if (!IsSteamReady)
                 return;
-
-            // Cancel any running fast mode loop
-            fastModeLoopId++;
 
             // Stop the steam-idle process
             StopIdle();
@@ -1281,11 +1299,20 @@ namespace IdleMasterExtended
                     picReadingPage.Visible = true;
                     await LoadBadgesAsync();
 
-                    UpdateIdleProcesses();
+                    // If the fast mode is enabled, switch from simultaneous idling to individual idling
+                    if (Settings.Default.fastMode)
+                    {
+                        await StartSoloIdleFastMode();
+                        return;
+                    }
+                    else
+                    {
+                        UpdateIdleProcesses();
 
-                    isMultipleIdle = CanIdleBadges.Any(b => b.HoursPlayed < 2 && b.InIdle);
-                    if (isMultipleIdle)
-                        TimeLeft = 360;
+                        isMultipleIdle = CanIdleBadges.Any(b => b.HoursPlayed < 2 && b.InIdle);
+                        if (isMultipleIdle)
+                            TimeLeft = 360;
+                    }
                 }
 
                 // Check if user is authenticated and if any badge left to idle
