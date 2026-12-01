@@ -19,10 +19,12 @@ namespace IdleMasterExtended
             txtSessionID.PasswordChar = '\0';
             txtSteamLoginSecure.PasswordChar = '\0';
             txtSteamParental.PasswordChar = '\0';
+            txtSteamRefresh.PasswordChar = '\0';
 
             txtSessionID.Enabled = true;
             txtSteamLoginSecure.Enabled = true;
             txtSteamParental.Enabled = true;
+            txtSteamRefresh.Enabled = true;
 
             btnView.Visible = false;
         }
@@ -83,7 +85,17 @@ namespace IdleMasterExtended
                 txtSteamParental.Text = "(typically not required)";
             }
 
-            if (txtSessionID.Enabled && txtSteamLoginSecure.Enabled && txtSteamParental.Enabled)
+            if (!string.IsNullOrWhiteSpace(Settings.Default.steamRefreshToken))
+            {
+                txtSteamRefresh.Text = Settings.Default.steamRefreshToken;
+                txtSteamRefresh.Enabled = false;
+            }
+            else
+            {
+                txtSteamRefresh.PasswordChar = '\0';
+            }
+
+            if (txtSessionID.Enabled && txtSteamLoginSecure.Enabled && txtSteamParental.Enabled && txtSteamRefresh.Enabled)
             {
                 btnView.Visible = false;
             }
@@ -112,8 +124,14 @@ namespace IdleMasterExtended
             {
                 Settings.Default.sessionid = txtSessionID.Text.Trim();
                 Settings.Default.steamLoginSecure = txtSteamLoginSecure.Text.Trim();
-                Settings.Default.myProfileURL = SteamProfile.GetSteamUrl();
                 Settings.Default.steamparental = txtSteamParental.Text.Trim();
+                Settings.Default.steamRefreshToken = txtSteamRefresh.Text.Trim();
+
+                // With a refresh cookie, steamLoginSecure (and sessionid) may be left empty or expired:
+                // get a fresh login from Steam first
+                await CookieClient.EnsureFreshLogin();
+
+                Settings.Default.myProfileURL = SteamProfile.GetSteamUrl();
 
                 // Test if the cookie data is valid
                 if (await CookieClient.IsLogined())
@@ -133,14 +151,17 @@ namespace IdleMasterExtended
             txtSessionID.Text = "";
             txtSteamLoginSecure.Text = "";
             txtSteamParental.Text = "";
+            txtSteamRefresh.Text = "";
 
             txtSessionID.PasswordChar = '\0';
             txtSteamLoginSecure.PasswordChar = '\0';
             txtSteamParental.PasswordChar = '\0';
+            txtSteamRefresh.PasswordChar = '\0';
 
             txtSessionID.Enabled = true;
             txtSteamLoginSecure.Enabled = true;
             txtSteamParental.Enabled = true;
+            txtSteamRefresh.Enabled = true;
 
             txtSessionID.Focus();
 
@@ -155,6 +176,7 @@ namespace IdleMasterExtended
             txtSessionID.Enabled = false;
             txtSteamLoginSecure.Enabled = false;
             txtSteamParental.Enabled = false;
+            txtSteamRefresh.Enabled = false;
 
             btnUpdate.Text = localization.strings.validating;
 

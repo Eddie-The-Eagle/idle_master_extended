@@ -28,10 +28,10 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string sessionid {
             get {
-                return ((string)(this["sessionid"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["sessionid"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["sessionid"] = value;
+                this["sessionid"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
         
@@ -40,10 +40,10 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string steamLogin {
             get {
-                return ((string)(this["steamLogin"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamLogin"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["steamLogin"] = value;
+                this["steamLogin"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
         
@@ -64,13 +64,25 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string steamparental {
             get {
-                return ((string)(this["steamparental"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamparental"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["steamparental"] = value;
+                this["steamparental"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
-        
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string steamRefreshToken {
+            get {
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamRefreshToken"])); // DPAPI-encrypted in user.config
+            }
+            set {
+                this["steamRefreshToken"] = global::IdleMasterExtended.SecretStore.Protect(value);
+            }
+        }
+
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("")]
@@ -148,10 +160,10 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string steamRememberLogin {
             get {
-                return ((string)(this["steamRememberLogin"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamRememberLogin"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["steamRememberLogin"] = value;
+                this["steamRememberLogin"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
         
@@ -160,10 +172,10 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string steamMachineAuth {
             get {
-                return ((string)(this["steamMachineAuth"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamMachineAuth"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["steamMachineAuth"] = value;
+                this["steamMachineAuth"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
         
@@ -304,10 +316,10 @@ namespace IdleMasterExtended.Properties {
         [global::System.Configuration.DefaultSettingValueAttribute("")]
         public string steamLoginSecure {
             get {
-                return ((string)(this["steamLoginSecure"]));
+                return global::IdleMasterExtended.SecretStore.Unprotect((string)(this["steamLoginSecure"])); // DPAPI-encrypted in user.config
             }
             set {
-                this["steamLoginSecure"] = value;
+                this["steamLoginSecure"] = global::IdleMasterExtended.SecretStore.Protect(value);
             }
         }
         

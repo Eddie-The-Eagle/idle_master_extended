@@ -536,6 +536,15 @@ namespace IdleMasterExtended
             if (!paused)
             {
                 batchStart += MaxSimultanousCards;  // Rotate to the next batch of games
+
+                // Every game has now had its turn: one full loop is complete, so close the application
+                if (batchStart >= CanIdleBadges.Count())
+                {
+                    StopIdle();
+                    Close();
+                    return;
+                }
+
                 StartMultipleIdleFastMode();        // Start the simultaneous idling
             }
         }
@@ -745,17 +754,22 @@ namespace IdleMasterExtended
         /// <summary>
         /// Performs reset to initial state
         /// </summary>
-        private void ResetClientStatus()
+        private void ResetClientStatus(bool clearCredentials = false)
         {
-            // Clear the settings
-            Settings.Default.sessionid = string.Empty;
-            Settings.Default.steamLogin = string.Empty;
-            Settings.Default.steamLoginSecure = string.Empty;
-            Settings.Default.steamMachineAuth = string.Empty;
-            Settings.Default.steamRememberLogin = string.Empty;
-            Settings.Default.myProfileURL = string.Empty;
-            Settings.Default.steamparental = string.Empty;
-            Settings.Default.Save();
+            // Only wipe the saved login when the user explicitly signs out, so that e.g. Steam not
+            // running yet or a failed request doesn't force re-entering the auth details every time
+            if (clearCredentials)
+            {
+                Settings.Default.sessionid = string.Empty;
+                Settings.Default.steamLogin = string.Empty;
+                Settings.Default.steamLoginSecure = string.Empty;
+                Settings.Default.steamMachineAuth = string.Empty;
+                Settings.Default.steamRememberLogin = string.Empty;
+                Settings.Default.myProfileURL = string.Empty;
+                Settings.Default.steamparental = string.Empty;
+                Settings.Default.steamRefreshToken = string.Empty;
+                Settings.Default.Save();
+            }
 
             // Stop the steam-idle process
             StopIdle();
@@ -811,6 +825,10 @@ namespace IdleMasterExtended
 
         private void frmMain_Load(object sender, EventArgs e)
         {
+            // Settings are stored per exe location; reuse the saved login from another copy/build if this one has none
+            if (string.IsNullOrWhiteSpace(Settings.Default.sessionid))
+                CookieClient.ImportAuthFromOtherInstall();
+
             // Update the settings, if needed.  When the application updates, settings will persist.
             if (Settings.Default.updateNeeded)
             {
@@ -818,6 +836,9 @@ namespace IdleMasterExtended
                 Settings.Default.updateNeeded = false;
                 Settings.Default.Save();
             }
+
+            // Encrypt any Steam login values still stored in plain text by older versions
+            SecretStore.ProtectExistingSettings();
 
             // Set the interface language from the settings
             if (Settings.Default.language != "")
@@ -1198,7 +1219,7 @@ namespace IdleMasterExtended
 
         private void lnkResetCookies_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
         {
-            ResetClientStatus();
+            ResetClientStatus(true);
         }
 
         private void lnkSignIn_LinkClicked(object sender, LinkLabelLinkClickedEventArgs e)
@@ -1259,19 +1280,54 @@ namespace IdleMasterExtended
 
             if (await CookieClient.IsLogined())
             {
+                loginRefreshAttempts = 0;
                 await LoadBadgesAsync();
                 StartIdle();
             }
+            else if (loginRefreshAttempts < 3 && await CookieClient.RefreshLoginToken())
+            {
+                // Got a fresh steamLoginSecure from the refresh cookie: try again
+                loginRefreshAttempts++;
+                tmrReadyToGo.Enabled = true;
+            }
+            else if (string.IsNullOrEmpty(Settings.Default.myProfileURL))
+            {
+                ResetClientStatus();
+            }
             else
             {
-                if (string.IsNullOrEmpty(Settings.Default.myProfileURL))
-                {
-                    ResetClientStatus();
-                }
-                else
-                {
-                    await CookieClient.RefreshLoginToken();
-                }
+                tmrReadyToGo.Enabled = true;    // Login couldn't be confirmed (credentials kept): try again
+            }
+        }
+
+        private int loginRefreshAttempts = 0;
+        private bool isRefreshingLogin = false;
+        private DateTime lastLoginRefreshCheck = DateTime.MinValue;
+
+        /// <summary>
+        /// Renews steamLoginSecure in the background when it is missing or close to expiring and a
+        /// steamRefresh_steam cookie is saved. Throttled to once a minute.
+        /// </summary>
+        private async void RefreshLoginIfNeeded()
+        {
+            if (isRefreshingLogin
+                || string.IsNullOrWhiteSpace(Settings.Default.steamRefreshToken)
+                || (DateTime.UtcNow - lastLoginRefreshCheck).TotalSeconds < 60)
+                return;
+
+            isRefreshingLogin = true;
+            lastLoginRefreshCheck = DateTime.UtcNow;
+            try
+            {
+                await CookieClient.EnsureFreshLogin();
+            }
+            catch (Exception ex)
+            {
+                Logger.Exception(ex, "frmMain -> RefreshLoginIfNeeded");
+            }
+            finally
+            {
+                isRefreshingLogin = false;
             }
         }
 
@@ -1335,6 +1391,9 @@ namespace IdleMasterExtended
 
         private void tmrCheckCookieData_Tick(object sender, EventArgs e)
         {
+            // Keep the 24h login alive using the saved refresh cookie (no-op without one)
+            RefreshLoginIfNeeded();
+
             // JN: White icons
             var whiteIcons = Settings.Default.whiteIcons;
             var imgFalse = whiteIcons ? Resources.imgFalse_w : Resources.imgFalse;

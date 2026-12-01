@@ -39,6 +39,8 @@ namespace IdleMasterExtended
             this.txtSessionID = new System.Windows.Forms.TextBox();
             this.txtSteamLoginSecure = new System.Windows.Forms.TextBox();
             this.txtSteamParental = new System.Windows.Forms.TextBox();
+            this.label4 = new System.Windows.Forms.Label();
+            this.txtSteamRefresh = new System.Windows.Forms.TextBox();
             this.btnUpdate = new System.Windows.Forms.Button();
             this.btnView = new System.Windows.Forms.Button();
             this.ttHelp = new System.Windows.Forms.ToolTip(this.components);
@@ -100,11 +102,30 @@ namespace IdleMasterExtended
             this.txtSteamParental.Size = new System.Drawing.Size(280, 20);
             this.txtSteamParental.TabIndex = 5;
             this.txtSteamParental.TextChanged += new System.EventHandler(this.txtSteamParental_TextChanged);
-            // 
+            //
+            // label4
+            //
+            this.label4.Location = new System.Drawing.Point(7, 123);
+            this.label4.Name = "label4";
+            this.label4.Size = new System.Drawing.Size(110, 23);
+            this.label4.TabIndex = 9;
+            this.label4.Text = "steamRefresh_steam:";
+            this.label4.TextAlign = System.Drawing.ContentAlignment.TopRight;
+            this.ttHelp.SetToolTip(this.label4, "Optional. Cookie from login.steampowered.com (lasts months).\r\nWhen set, the app renews steamLoginSecure automatically.");
+            //
+            // txtSteamRefresh
+            //
+            this.txtSteamRefresh.Location = new System.Drawing.Point(123, 120);
+            this.txtSteamRefresh.Name = "txtSteamRefresh";
+            this.txtSteamRefresh.PasswordChar = '*';
+            this.txtSteamRefresh.Size = new System.Drawing.Size(280, 20);
+            this.txtSteamRefresh.TabIndex = 6;
+            this.txtSteamRefresh.TextChanged += new System.EventHandler(this.txtSteamParental_TextChanged);
+            //
             // btnUpdate
-            // 
+            //
             this.btnUpdate.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnUpdate.Location = new System.Drawing.Point(328, 113);
+            this.btnUpdate.Location = new System.Drawing.Point(328, 150);
             this.btnUpdate.Name = "btnUpdate";
             this.btnUpdate.Size = new System.Drawing.Size(75, 23);
             this.btnUpdate.TabIndex = 7;
@@ -116,7 +137,7 @@ namespace IdleMasterExtended
             // 
             this.btnView.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
             this.btnView.Image = global::IdleMasterExtended.Properties.Resources.imgView;
-            this.btnView.Location = new System.Drawing.Point(123, 113);
+            this.btnView.Location = new System.Drawing.Point(123, 150);
             this.btnView.Name = "btnView";
             this.btnView.Size = new System.Drawing.Size(27, 23);
             this.btnView.TabIndex = 6;
@@ -148,7 +169,9 @@ namespace IdleMasterExtended
             this.AcceptButton = this.btnUpdate;
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(415, 148);
+            this.ClientSize = new System.Drawing.Size(415, 185);
+            this.Controls.Add(this.txtSteamRefresh);
+            this.Controls.Add(this.label4);
             this.Controls.Add(this.linkLabelWhatIsThis);
             this.Controls.Add(this.btnUpdate);
             this.Controls.Add(this.btnView);
@@ -178,6 +201,8 @@ namespace IdleMasterExtended
         private TextBox txtSessionID;
         private TextBox txtSteamLoginSecure;
         private TextBox txtSteamParental;
+        private Label label4;
+        private TextBox txtSteamRefresh;
         private Button btnView;
         private Button btnUpdate;
         private ToolTip ttHelp;

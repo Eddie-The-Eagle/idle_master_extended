@@ -14,6 +14,9 @@
     <Setting Name="steamparental" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
+    <Setting Name="steamRefreshToken" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="sort" Type="System.String" Scope="User">
       <Value Profile="(Default)" />
     </Setting>
